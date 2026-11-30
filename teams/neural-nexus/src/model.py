@@ -132,7 +132,31 @@ def apply_chat(
         return_tensors=return_tensors,
         add_generation_prompt=add_generation_prompt,
     )
+    if return_tensors == "pt" and not isinstance(out, torch.Tensor):
+        return out["input_ids"]  # type: ignore[return-value]
     return out  # type: ignore[return-value]
+
+
+def chat_input_ids(
+    tokenizer: AutoTokenizer,
+    messages: list[dict[str, str]],
+    add_generation_prompt: bool = True,
+) -> torch.Tensor:
+    """Return chat-templated ``input_ids`` as a single tensor.
+
+    transformers >=5 returns a ``BatchEncoding`` from ``apply_chat_template``;
+    older versions return a plain tensor. Normalize both to an ``input_ids``
+    tensor so callers can pass it straight to ``model.generate``.
+    """
+    enc = tokenizer.apply_chat_template(
+        messages,
+        tokenize=True,
+        return_tensors="pt",
+        add_generation_prompt=add_generation_prompt,
+    )
+    if isinstance(enc, torch.Tensor):
+        return enc
+    return enc["input_ids"]
 
 
 def generate_greedy(
@@ -152,12 +176,7 @@ def generate_greedy(
     Returns:
         Decoded assistant response string (without special tokens).
     """
-    input_ids = tokenizer.apply_chat_template(
-        messages,
-        tokenize=True,
-        return_tensors="pt",
-        add_generation_prompt=True,
-    ).to(model.device)
+    input_ids = chat_input_ids(tokenizer, messages).to(model.device)
 
     with torch.no_grad():
         outputs = model.generate(

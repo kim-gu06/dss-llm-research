@@ -63,6 +63,22 @@ SHA256 `map_id`. Every artifact stores this ID and loading asserts a match.
 - **Reason:** The code matches the prose, not the printed formula. The official
   `classifier.py` loads false answer tokens as label 1.
 
+## 7. transformers 5.x chat-template return type
+
+**Our original code (assuming transformers 4.x):**
+`tokenizer.apply_chat_template(..., return_tensors="pt")` returns a `torch.Tensor`.
+
+**Reality on the pod (transformers 5.24):** it returns a `BatchEncoding`
+(dict-like), so passing it to `model.generate` fails with `AttributeError` on
+`.shape`.
+
+**Our approach:** `model.chat_input_ids()` normalizes both cases to an
+`input_ids` tensor; `generate_greedy`, `apply_chat`, and
+`suppression.verify_alpha_one_identity` all call it.
+- **Reason:** Keeps the code working across transformers 4.x and 5.x without a
+  hard version pin. `torch_dtype=` is also deprecated in 5.x (`dtype=` preferred)
+  but still functional, so it was left as-is.
+
 ## Pending (to be resolved during pilot)
 
 

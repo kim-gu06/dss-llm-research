@@ -13,6 +13,8 @@ from typing import Any
 import torch
 from torch import nn
 
+from model import chat_input_ids
+
 
 class NeuronScalingHook:
     """Reversible forward-pre hook that scales selected neuron activations."""
@@ -87,12 +89,7 @@ def verify_alpha_one_identity(
     """Verify that ``alpha=1.0`` produces bit-identical logits/tokens."""
     device = next(model.parameters()).device
     messages = [{"role": "user", "content": prompt_text}]
-    input_ids = tokenizer.apply_chat_template(
-        messages,
-        tokenize=True,
-        return_tensors="pt",
-        add_generation_prompt=True,
-    ).to(device)
+    input_ids = chat_input_ids(tokenizer, messages).to(device)
 
     model.eval()
     with torch.no_grad():
