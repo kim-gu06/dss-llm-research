@@ -1,0 +1,127 @@
+=== scripts/collect_responses.py ===
+usage: collect_responses.py [-h] --model_path MODEL_PATH --data_path DATA_PATH
+                            [--output_path OUTPUT_PATH] [--sample_num SAMPLE_NUM]
+                            [--max_samples MAX_SAMPLES] [--gpu_util GPU_UTIL]
+                            [--tp_size TP_SIZE] [--judge_type {rule,llm}]
+                            [--api_key API_KEY] [--base_url BASE_URL]
+                            [--judge_model JUDGE_MODEL]
+
+Consistency Filtering with Rule or LLM Judge.
+
+options:
+  -h, --help            show this help message and exit
+  --model_path MODEL_PATH
+                        Path to the model for sampling
+  --data_path DATA_PATH
+                        Path to the TriviaQA parquet file
+  --output_path OUTPUT_PATH
+                        Output path (default: data/consistency_samples.jsonl)
+  --sample_num SAMPLE_NUM
+                        Samples per question (default: 10)
+  --max_samples MAX_SAMPLES
+                        Maximum number of questions to process
+  --gpu_util GPU_UTIL   vLLM GPU memory utilization (default: 0.7)
+  --tp_size TP_SIZE     Tensor parallel size
+  --judge_type {rule,llm}
+                        How to judge correctness (default: rule)
+  --api_key API_KEY     API key for LLM Judge
+  --base_url BASE_URL   API base URL (default: https://api.openai.com/v1)
+  --judge_model JUDGE_MODEL
+                        Model name for LLM Judge (default: gpt-4o)
+
+=== scripts/extract_answer_tokens.py ===
+usage: extract_answer_tokens.py [-h] --input_path INPUT_PATH [--output_path OUTPUT_PATH]
+                                [--tokenizer_path TOKENIZER_PATH] --api_key API_KEY
+                                [--base_url BASE_URL] [--llm_model LLM_MODEL]
+
+Extract answer tokens from consistent responses.
+
+options:
+  -h, --help            show this help message and exit
+  --input_path INPUT_PATH
+                        Path to samples files
+  --output_path OUTPUT_PATH
+                        Path to save processed results (default:
+                        data/answer_tokens.jsonl)
+  --tokenizer_path TOKENIZER_PATH
+                        Path to the target model tokenizer (default:
+                        data/activations)
+  --api_key API_KEY     OpenAI API Key
+  --base_url BASE_URL   API Base URL (default: https://api.openai.com/v1)
+  --llm_model LLM_MODEL
+                        LLM for extraction (default: gpt-4o)
+
+=== scripts/sample_balanced_ids.py ===
+usage: sample_balanced_ids.py [-h] --input_path INPUT_PATH [--output_path OUTPUT_PATH]
+                              [--num_samples NUM_SAMPLES] [--seed SEED]
+
+Sample balanced True and False IDs for training.
+
+options:
+  -h, --help            show this help message and exit
+  --input_path INPUT_PATH
+                        Path to extraction results (jsonl)
+  --output_path OUTPUT_PATH
+                        Path to save balanced IDs (json) (default:
+                        data/train_qids.json)
+  --num_samples NUM_SAMPLES
+                        Number of samples per class (default: 1000)
+  --seed SEED           Random seed for reproducibility (default: 42)
+
+=== scripts/extract_activations.py ===
+usage: extract_activations.py [-h] --model_path MODEL_PATH --input_path INPUT_PATH
+                              --train_ids_path TRAIN_IDS_PATH --output_root OUTPUT_ROOT
+                              [--locations LOCATIONS [LOCATIONS ...]]
+                              [--method {mean,max}] [--use_mag] [--use_abs]
+
+Extract CETT activations for multiple token positions.
+
+options:
+  -h, --help            show this help message and exit
+  --model_path MODEL_PATH
+  --input_path INPUT_PATH
+                        Path to answer_tokens.jsonl
+  --train_ids_path TRAIN_IDS_PATH
+                        Path to train_qids.json
+  --output_root OUTPUT_ROOT
+                        Root directory for saving .npy files
+  --locations LOCATIONS [LOCATIONS ...]
+                        List of positions to extract activations from (default:
+                        ['answer_tokens'])
+  --method {mean,max}   (default: mean)
+  --use_mag             (default: True)
+  --use_abs             (default: True)
+
+=== scripts/classifier.py ===
+usage: classifier.py [-h] --model_path MODEL_PATH [--train_ids TRAIN_IDS]
+                     [--train_ans_acts TRAIN_ANS_ACTS]
+                     [--train_other_acts TRAIN_OTHER_ACTS] [--test_ids TEST_IDS]
+                     [--test_acts TEST_ACTS] [--save_model SAVE_MODEL]
+                     [--load_model LOAD_MODEL] [--train_mode {1-vs-1,3-vs-1}]
+                     [--penalty {l1,l2}] [--C C] [--solver SOLVER]
+
+Train H-Neuron detector with flexible directory inputs.
+
+options:
+  -h, --help            show this help message and exit
+  --model_path MODEL_PATH
+                        Path to HF model for config
+  --train_ids TRAIN_IDS
+                        Path to train_qids.json
+  --train_ans_acts TRAIN_ANS_acts
+                        Directory of answer tokens activations for training
+  --train_other_acts TRAIN_OTHER_acts
+                        Directory of other tokens activations (required for 3-vs-1)
+  --test_ids TEST_IDS   Path to test_qids.json
+  --test_acts TEST_acts
+                        Directory of activations to evaluate (usually
+                        answer_tokens)
+  --save_model SAVE_MODEL
+                        (default: models/detector.pkl)
+  --load_model LOAD_MODEL
+                        Load a pre-trained model for evaluation
+  --train_mode {1-vs-1,3-vs-1}
+                        (default: 3-vs-1)
+  --penalty {l1,l2}     (default: l1)
+  --C C                 (default: 1.0)
+  --solver SOLVER       (default: liblinear)
