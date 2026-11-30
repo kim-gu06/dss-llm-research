@@ -8,6 +8,9 @@ intervention script) but is fully reversible.
 
 from __future__ import annotations
 
+import json
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import torch
@@ -26,12 +29,14 @@ class NeuronScalingHook:
     ):
         self.layer_neuron_map = layer_neuron_map
         self.alpha = alpha
+        self.enabled = True
         self._handles: list[torch.utils.hooks.RemovableHandle] = []
 
     def __call__(
         self, module: nn.Module, inputs: tuple[torch.Tensor, ...]
-    ) -> torch.Tensor | None:
-        hidden = inputs[0]
+    ) -> tuple[torch.Tensor, ...] | None:
+        if not self.enabled:
+            return None
         layer_idx = self._layer_idx_from_module(module)
         if layer_idx is None or layer_idx not in self.layer_neuron_map:
             return None
@@ -40,8 +45,10 @@ class NeuronScalingHook:
         if len(target_neurons) == 0:
             return None
 
-        hidden[..., target_neurons] *= self.alpha
-        return None
+        hidden = inputs[0]
+        scaled = hidden.clone()
+        scaled[..., target_neurons] = scaled[..., target_neurons] * self.alpha
+        return (scaled, *inputs[1:])
 
     @staticmethod
     def _layer_idx_from_module(module: nn.Module) -> int | None:
@@ -67,6 +74,34 @@ class NeuronScalingHook:
             handle.remove()
         self._handles.clear()
         return self
+
+    # --- Toggleable controls -------------------------------------------------
+
+    def set_alpha(self, alpha: float) -> "NeuronScalingHook":
+        """Change the suppression strength at runtime."""
+        self.alpha = float(alpha)
+        return self
+
+    def enable(self) -> "NeuronScalingHook":
+        """Turn suppression on (the hook is registered, so it takes effect)."""
+        self.enabled = True
+        return self
+
+    def disable(self) -> "NeuronScalingHook":
+        """Turn suppression off; the hook stays registered but does nothing."""
+        self.enabled = False
+        return self
+
+    @property
+    def active(self) -> bool:
+        return self.enabled
+
+    def __enter__(self) -> "NeuronScalingHook":
+        return self.enable()
+
+    def __exit__(self, *exc: object) -> bool:
+        self.remove()
+        return False
 
 
 def create_scaling_hooks(
@@ -131,3 +166,42 @@ def verify_alpha_one_identity(
         "hooked_tokens": hooked_tokens.cpu().tolist(),
         "logits_max_diff": float((baseline_logits - hooked_logits).abs().max()),
     }
+
+
+def layer_neuron_map_from_flat(
+    flat_indices: Sequence[int], n_neurons_per_layer: int
+) -> dict[int, list[int]]:
+    """Convert flat neuron indices into ``{layer: [neuron, ...]}``.
+
+    Args:
+        flat_indices: Indices into the flattened ``n_layers * n_neurons`` space.
+        n_neurons_per_layer: Width of one layer's MLP intermediate size.
+
+    Returns:
+        Mapping from layer index to the sorted neuron indices in that layer.
+    """
+    out: dict[int, list[int]] = {}
+    for idx in flat_indices:
+        layer, neuron = divmod(int(idx), n_neurons_per_layer)
+        out.setdefault(layer, []).append(neuron)
+    return {layer: sorted(set(ns)) for layer, ns in out.items()}
+
+
+def create_scaling_hooks_from_h_neurons(
+    model: nn.Module,
+    h_neurons: str | Path | dict[str, Any],
+    alpha: float = 1.0,
+) -> NeuronScalingHook:
+    """Register a scaling hook from an ``h_neurons.json`` (path or loaded dict).
+
+    The dict must carry ``flat_indices`` and ``n_neurons_per_layer`` (as written
+    by ``hneurons.py``).
+    """
+    if isinstance(h_neurons, (str, Path)):
+        with open(h_neurons, encoding="utf-8") as f:
+            h_neurons = json.load(f)
+    n_per_layer = int(h_neurons["n_neurons_per_layer"])
+    layer_map = layer_neuron_map_from_flat(h_neurons["flat_indices"], n_per_layer)
+    hook = NeuronScalingHook(layer_map, alpha=alpha)
+    hook.register(model)
+    return hook

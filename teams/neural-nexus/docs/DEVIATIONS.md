@@ -18,6 +18,12 @@ module.weight.data[:, target_neurons] *= scale_factor
 - **Equivalence proof:** Scaling a column of `W_down` by α is equivalent to
   scaling the corresponding element of the hidden vector `h` before the
   matmul `W_down @ h`.  Both compute `α * W_down[:, i] * h[i]`.
+- **No in-place mutation:** the hook returns a *scaled copy* of `down_proj`'s
+  input and never mutates the caller's tensor (an in-place version corrupted a
+  reused input; caught by the local self-test).
+- **Toggleable:** `enable()` / `disable()` / `set_alpha()` change suppression at
+  runtime on one loaded model; `disable()` and `remove()` restore the exact
+  baseline output.
 
 ## 2. Neuron index map
 
@@ -78,6 +84,20 @@ SHA256 `map_id`. Every artifact stores this ID and loading asserts a match.
 - **Reason:** Keeps the code working across transformers 4.x and 5.x without a
   hard version pin. `torch_dtype=` is also deprecated in 5.x (`dtype=` preferred)
   but still functional, so it was left as-is.
+
+## 8. Identification backend: wrap the official scripts
+
+**Official:** the five scripts in `thunlp/H-Neurons` (vLLM sampling, LLM answer
+  tokens, CETT activations, L1 classifier).
+
+**Our approach:** run the official scripts unchanged — in the reference venv — for
+  stages 1-4, and reimplement only the classifier, the C grid search and the
+  `h_neurons.json` writer (team venv).
+- **Reason:** the official implementation is the paper's own, so wrapping it keeps
+  our identification faithful and avoids a second, divergent CETT/sampling
+  implementation. The README states no official script covers the C grid search,
+  so that part is ours. The train/val/test split (official `classifier.py` trains
+  and tests but does not split) is also ours.
 
 ## Pending (to be resolved during pilot)
 

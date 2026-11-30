@@ -16,33 +16,27 @@
 
 **Reference code:** [thunlp/H-Neurons](https://github.com/thunlp/H-Neurons). Do not copy it into this repo; clone it alongside and check its license before reusing code.
 
-## Planned layout
+## Layout
 
-```
-src/
-  hneurons.py      # TriviaQA sampling + L1 logistic regression on neuron features
-  agent_runs.py    # BFCL multi-turn runs, logging calls, args and activations
-  probes.py        # factual vs agent-trained L1, MLP, SAE, random-neuron baseline
-  suppression.py   # scale selected neurons by alpha in {1.0, 0.75, 0.5, 0.25, 0}
-  gating.py        # risk classifier that suppresses only when risk is high
-configs/
-  gemma3_4b.yaml
-notebooks/
-  01_reproduce_hneurons.ipynb
-  02_bfcl_baseline.ipynb
-```
+Actual files in `src/` (as of 2026-11-30):
+
+| File | Purpose |
+| --- | --- |
+| `__init__.py` | Package marker (empty). |
+| `model.py` | Model, chat template, and neuron index map. `load_model_and_tokenizer()` loads `google/gemma-3-4b-it` in **bf16**; `chat_input_ids()` / `apply_chat()` / `generate_greedy()` handle chat templating and greedy decoding; `build_neuron_index_map()` plus `save_`/`load_neuron_index_map()` and `assert_map_match()` build and validate the flat-index <-> (layer, neuron) map. Module-level `MODEL_NAME`, `DTYPE`, `DEVICE`. |
+| `suppression.py` | Reversible neuron suppression. `NeuronScalingHook` is a forward-pre hook that scales selected neurons (the input to each layer's `down_proj`) by `alpha`; `create_scaling_hooks(model, layer_neuron_map, alpha)` registers it; `verify_alpha_one_identity(model, tokenizer)` reports whether `alpha=1.0` is bit-identical to the unhooked model. |
+| `pilot_gemma.py` | Goal 1 pilot entry point. Loads the model, saves `data/pilot/neuron_index_map.json`, runs a greedy smoke test, verifies the alpha=1 identity, and writes `data/pilot/pilot_summary.json` and `runs.csv`. |
+| `hneurons.py` | H-Neuron identification (Goal 2). Wraps the five official `thunlp/H-Neurons` scripts (`collect_responses` -> `extract_answer_tokens` -> `sample_balanced_ids` -> `extract_activations`, run in the reference venv) and adds our train/val/test split, L1 classifier, C grid search and `h_neurons.json` writer. Needs `HNEURONS_REF` + `HREF_PYTHON`. |
+| `pilot_goal2.py` | Goal 2 pilot entry point. Runs identification, then exercises toggleable suppression (`enable`/`disable`/`set_alpha`) at alpha 1.0/0.5/0.0 with a bit-identical alpha=1 check. |
+
+Planned but **not yet written** (per the project plan): `agent_runs.py` (BFCL multi-turn runs, logging calls, args and activations), `probes.py` (factual vs agent-trained probes, MLP, SAE, random-neuron baseline), `gating.py` (risk classifier that suppresses only when risk is high).
+
+Other directories: `configs/gemma3_4b.yaml` exists; `notebooks/` and `results/` are placeholders; `data/` is local-only (never committed).
 
 ## Metrics
 
 Hallucinated-call rate, task success rate, clarification/refusal rate, steps and latency per task, probe AUROC/F1, gated vs always-on. Use held-out tasks, random-neuron controls, multiple seeds, and `dss_common.bootstrap_ci`.
 
-## Next steps (from the proposal)
-
-| Task | Owner | Target |
-| --- | --- | --- |
-| Get H-neuron pipeline pilot to work | Ishan Sharma | Nov 25 |
-| Get H-Neuron pipline to run fully, identify H-Neurons | TBD | Nov 28 |
-| Run different the model w/ different suppression amounts on multi turn benchmarks | TBD | Dec 2|
 
 
 ## Setup
