@@ -10,9 +10,8 @@ Plan: (1) replicate H-Neurons (Gao et al. 2025, arXiv 2512.01797) on **Gemma-3-4
 
 ## Deadlines (time-box everything)
 
-- Nov 25: H-neuron pipeline pilot works
-- Nov 28: full pipeline runs, H-Neurons identified
-- Dec 2: suppression sweeps on multi-turn benchmarks
+- Nov 30: full pipeline runs, H-Neurons identified
+- Dec 1: suppression sweeps on multi-turn benchmarks
 
 A working reference run beats a polished port. Do the simplest thing that meets each date.
 
