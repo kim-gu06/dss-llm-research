@@ -111,8 +111,8 @@ Refer to `RUNPOD.md` to figure out how runpod works.
 
 **Objective.** Measure whether suppressing the Goal-2 factual H-Neurons changes hallucinated
 tool calls in multi-turn agents. Run BFCL v3 multi-turn — **Base, Missing Function, Missing
-Parameter** — (and optionally ToolBeHonest) at suppression **alpha ∈ {1.0 (unaffected), 0.5, 0.0}**,
-and report per-benchmark results.
+Parameter** — and **ToolBeHonest** (decided: include as a second test set) — at suppression
+**alpha ∈ {1.0 (unaffected), 0.5, 0.0}**, and report per-benchmark results.
 
 **Everything is already built and reusable:**
 - H-Neurons: `h_neurons/gemma-3-4b-it.json` (13 neurons, C=1.0, `map_id` c9c462e96281ca26).
@@ -126,6 +126,8 @@ and report per-benchmark results.
 layer-matched **random-neuron control** (same count — build a random `h_neurons` dict, same
 `n_selected`, seed it); (optional) agent-trained neurons = L1 on the BFCL train split, top-k matched
 to 13. Core alphas 1.0 / 0.5 / 0.0.
+**This phase (decided 2026-12-01): factual H-Neurons only** (the 13) at alpha 1.0 / 0.5 / 0.0;
+random-neuron control and agent-trained neurons are planned for a later phase.
 
 **Metrics.** Hallucinated-call rate (nonexistent function; ungrounded required arg; performing the
 blocked action in miss_func/miss_param), task success, appropriate clarification/refusal,
@@ -134,11 +136,13 @@ never touch the locked test until the end. Stats: cluster bootstrap over scenari
 (`dss_common.bootstrap_ci`, 1000 resamples); pre-specified comparisons H1 (AUROC) and H2
 (hallucination rate at alpha=0); everything else exploratory with Holm.
 
-**Open design decision (decide before writing `src/agent_runs.py`):** BFCL v3 normally drives the
-model through an OpenAI-compatible server (vLLM/sglang), which cannot run our PyTorch forward hooks.
-Options: (a) wrap the HF model in an OpenAI-compatible FastAPI server that registers
-`NeuronScalingHook`, and point BFCL at it (`--skip-server-setup`); (b) a custom BFCL model handler
-that imports our code; (c) drive the agent loop ourselves and use BFCL only for its checker.
+**Integration (decided 2026-12-01, option a): OpenAI-compatible server.** Write a small FastAPI
+server that loads Gemma in HF (bf16), registers `create_scaling_hooks_from_h_neurons(model,
+h_neurons, alpha)`, and exposes the OpenAI `/v1/chat/completions` route BFCL expects; set alpha per
+condition (`hook.set_alpha`) so one process serves 1.0 / 0.5 / 0.0. Point BFCL at it
+(`--skip-server-setup` / custom base_url) so BFCL's runner and scoring stay unchanged. Note: BFCL
+drives the model over OpenAI-compatible HTTP (normally vLLM/sglang), which cannot run our PyTorch
+hook — hence the wrapper server. (Rejected: (b) custom BFCL handler, (c) own agent loop.)
 
 **Deliverables.** `src/agent_runs.py` (multi-turn runs; per-turn decision-point JSONL: ids, turn,
 `prompt_ids`, `response_ids`, `prompt_len`, `answer_mask`, labels, alpha), a per-benchmark results
@@ -162,5 +166,7 @@ first, time it, then scale. Identification (the OpenAI-judge cost) is already do
 - **Gotchas (all hit and fixed):** vLLM KV-cache OOM at `gpu_memory_utilization=0.7` (max_model_len 131k) → `--gpu-util 0.95`; a killed vLLM leaves an EngineCore holding ~16 GB → kill `nvidia-smi` compute PIDs before relaunch; official `extract_activations.py` on transformers 5 → pin transformers<5; ~24% of questions are all-correct and ~43% all-wrong (correct is the limiter).
 - **Cost:** `runpodctl pod stop <id>` ends GPU billing (keeps volume/disk, which still bills); `runpodctl pod remove <id>` deletes it. A stopped pod is not free (disk).
 
-**Open questions for the lead:** (1) BFCL integration approach above (a/b/c); (2) pilot size and split; (3) include random-neuron control now or later; (4) include ToolBeHonest?
+**Decisions (2026-12-01, lead):** (1) integration = **OpenAI-compatible server (option a)**; (2)
+conditions = **factual H-Neurons only** for now (random control + agent-trained planned later); (3)
+pilot = **30 tasks** (time it, then scale); (4) **include ToolBeHonest** as a second test set.
  
