@@ -144,7 +144,7 @@ hook — hence the wrapper server. (Rejected: (b) custom BFCL handler, (c) own a
 table (alpha × category) with bootstrap CIs committed under `results/`, and optionally `probes.py` /
 `gating.py`.
 
-**Budget.** BFCL v3 full (600 tasks × 3 alphas × conditions) is many GPU-hours. Pilot 30–50 tasks
+**Budget.** BFCL v3 full (600 tasks × 3 alphas × conditions) is many GPU-hours. Pilot 30 tasks
 first, time it, then scale. Identification (the OpenAI-judge cost) is already done and cached.
 
 ### Runpod runbook (verified 2026-12-01)
