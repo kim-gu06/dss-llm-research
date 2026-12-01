@@ -20,7 +20,7 @@ from pathlib import Path
 from transformers import AutoConfig
 
 from model import DTYPE, MODEL_NAME, generate_greedy, load_model_and_tokenizer
-from hneurons import load_h_neurons, parse_args as hneurons_parse_args, run_pipeline
+from hneurons import load_h_neurons, model_slug, parse_args as hneurons_parse_args, run_pipeline
 from suppression import create_scaling_hooks_from_h_neurons, verify_alpha_one_identity
 from dss_common import log_run, seed_everything
 
@@ -69,7 +69,8 @@ def main() -> None:
     print(f"[pilot2] identification metrics: {metrics}")
 
     h_neurons = load_h_neurons(
-        out_dir / "h_neurons.json", config=AutoConfig.from_pretrained(args.model)
+        Path("h_neurons") / f"{model_slug(args.model)}.json",
+        config=AutoConfig.from_pretrained(args.model),
     )
     print(
         f"[pilot2] loaded {h_neurons['n_selected']} H-Neurons "
