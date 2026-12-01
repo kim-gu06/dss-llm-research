@@ -53,18 +53,13 @@ Goal 2 (done when all hold): H-Neurons are identified on Gemma-3-4B-IT and match
 - Python 3.11+. Two venvs, never mixed: the team venv (`teams/<team>/.venv`; our code; `pip install -e ../../shared`) and a reference venv (`~/venvs/href`; official repo's `requirements.txt`, which pulls vLLM and its own torch).
 - **bf16 only** for anything touching activations. Never fp16 (Gemma-3 is fragile) and never quantized.
 - Gemma is gated; HF access is granted. Judge key in `OPENAI_API_KEY`. **Never commit tokens, keys, weights, datasets or large outputs.**
-## Working with the pod (first-time cluster use)
- 
-Pod details below are from memory; check RunPod's docs if a menu name differs.
- 
-1. **Workflow:** write and edit in WSL, smoke-test small locally, `git push` a branch, `git pull` on the pod, run, copy results back. Do not pay for pod time just to type code. Fixes made on the pod go to a branch and get pulled back, so copies never diverge.
-2. **Pod setup:** PyTorch template with Python 3.11+, persistent volume (100 GB+) at `/workspace`. The container's own disk is wiped when the pod is deleted. Put the repo, the reference clone (`/workspace/refs/H-Neurons`, env `HNEURONS_REF`), venvs and caches on the volume.
-3. **Secrets** (`HF_TOKEN`, `OPENAI_API_KEY`) as pod environment variables, never in files. Set `HF_HOME=/workspace/.cache/huggingface` so weights persist.
-4. **Connect** by SSH (public key added in RunPod account settings; the Connect tab shows the command). Run long jobs in `tmux` and log with `tee logs/<name>.log`.
-5. **Copy results back** with `rsync -avz -e "ssh -p <port>" root@<ip>:/workspace/dss-llm-research/teams/<team>/data/ ./data/`. Code goes through git, not rsync.
-6. **Billing:** the pod bills while running, even when idle. Stop it (not just disconnect) when done; the volume persists.
-7. Keep a idempotent `setup_pod.sh` in the repo that clones, builds both venvs, sets `HF_HOME` and prints `nvidia-smi`. A fresh pod should be ready in minutes.
-8. Claude Code is run locally, not on the pod, unless a pod-specific debugging session justifies it. Don't leave credentials on the pod.
+## Working with the pod
+
+Pod steps are in the verified **Runpod runbook** under Phase 2 (create, direct SSH, venvs
+with `transformers<5`, `--gpu-util`, cost/stop). Rules that still apply: edit in WSL and ship
+code by **git** (not rsync); secrets in pod env only; two venvs never mixed; copy results
+off; stop (not just disconnect) the pod; never leave credentials on it.
+
 ## Compute
  
 Rough, high-balled, unmeasured (A40 with 48 GB of VRAM and 50 GB of RAM): full study with every model and control is on the order of ~1,500 GPU-hours; the core Gemma result (identify neurons, alpha sweep, one random-neuron control) is ~50-180 GPU-hours, or ~45 on a 150-task subset. Mistral is out of scope, which lowers these. **First step: time 10 BFCL tasks end to end and redo the estimate with real numbers.**
@@ -75,16 +70,13 @@ Official implementation: github.com/thunlp/H-Neurons (MIT). Team rule: **do not 
 
 Refer to `RUNPOD.md` to figure out how runpod works. 
  
-## Official pipeline (README read; scripts not read yet)
- 
-1. `collect_responses.py`: sample TriviaQA, 10x per question; judge `rule` or `llm`; keep only consistently correct/wrong questions.
-2. `extract_answer_tokens.py`: an LLM picks answer tokens (official default judge `gpt-4o`; pin the exact version in config).
-3. `sample_balanced_ids.py`: balanced faithful/hallucinated question IDs (1000).
-4. `extract_activations.py`: CETT per neuron, `--method mean --use_mag --use_abs`, locations `answer_tokens`, `all_except_answer_tokens`, `input`, `output`.
-5. `classifier.py`: L1 logistic regression, `--train_mode 3-vs-1` (the paper's setting).
-6. Intervention: scale the **input to `down_proj`** at neurons with positive L1 weights (`scripts/intervene_model.py` has examples).
-- No script for the grid search over C (maximize held-out accuracy plus TriviaQA performance under suppression). We write it.
-- Each response gives **two rows**: answer-token cluster and other-token cluster (per-neuron mean CETT). y=1 only for the answer cluster of a **hallucinated** response; everything else is 0. The paper's printed formula has faithful=1, which contradicts its prose; use hallucinated=1.
+## Official pipeline
+
+The five scripts (`collect_responses` -> `extract_answer_tokens` -> `sample_balanced_ids`
+-> `extract_activations` -> `classifier`) are wrapped by `src/hneurons.py`; intervention
+scales the `down_proj`-input at positive-weight neurons. CETT and label details are in
+`docs/DEVIATIONS.md`.
+
 ## Layout and contracts
  
 `src/`: `hneurons.py`, `agent_runs.py`, `probes.py`, `suppression.py`, `gating.py`, plus `model.py` (loading, chat template, neuron index map). `hneurons.py` and `agent_runs.py` never import each other. They connect through:
@@ -92,15 +84,12 @@ Refer to `RUNPOD.md` to figure out how runpod works.
 - **`answer_mask`**: bool over response tokens. TriviaQA: from the judge. BFCL: from the parsed call (function name + argument values).
 - **`h_neurons.json`**: written by `hneurons.py` (indices, weights, C, map ID, model revision); read by `agent_runs.py`, `suppression.py`, `probes.py`.
 - **Decision-point JSONL** per assistant turn: ids, turn, `prompt_ids`, `response_ids`, `prompt_len`, `answer_mask`, labels, alpha. Log exact generated token IDs, never re-tokenized text.
-## Open checks (resolve first)
- 
-- Run `--help` on all five official scripts; save to `results/official_help.txt`.
-- README step 1 writes `train_samples.jsonl` but step 2 reads `consistency_samples.jsonl`: find what produces it.
-- Does `extract_activations.py` hook the input of `down_proj` or recompute the MLP with SiLU? Gemma uses GELU-tanh. What layer path does it assume for Gemma-3's multimodal wrapper?
-- Exact CETT formula behind `--use_mag --use_abs` (down_proj column norm?).
-- TriviaQA parquet (`rc.nocontext`) in the clone, or download HF `mandarjoshi/trivia_qa`.
-- BFCL: confirm Gemma-3-4B-IT is supported (prompt mode). Local BFCL models run through vLLM/sglang, so no hooks. Plan: an OpenAI-compatible server wrapping the HF model with alpha hooks, pointed at by BFCL (`--skip-server-setup`; verify in current docs), or a custom handler.
-- How to define `answer_mask` for turns where the agent asks a clarifying question instead of calling.
+## Open checks
+
+All resolved during the Goal 1/2 pilots — see `docs/DEVIATIONS.md` and
+`results/official_help.txt` (CETT formula, `consistency_samples.jsonl` naming, Gemma-3
+multimodal `down_proj` path).
+
 ## Conventions
  
 - Use `dss_common` for seeding, `bootstrap_ci`, run logging. Don't reimplement them.
@@ -121,18 +110,18 @@ Parameter** — and **ToolBeHonest** (decided: include as a second test set) —
 **alpha ∈ {1.0 (unaffected), 0.5, 0.0}**, and report per-benchmark results.
 
 **Everything is already built and reusable:**
-- H-Neurons: `h_neurons/gemma-3-4b-it.json` (13 neurons, C=1.0, `map_id` c9c462e96281ca26).
+- H-Neurons: `h_neurons/gemma-3-4b-it.json` (50 neurons, C=3, `map_id` c9c462e96281ca26).
   Load with `hneurons.load_h_neurons(path, config=AutoConfig.from_pretrained("google/gemma-3-4b-it"))` — it asserts the map matches.
 - Suppression: `suppression.create_scaling_hooks_from_h_neurons(model, h_neurons, alpha)` gives a
   reversible down_proj-input hook; `set_alpha` / `enable` / `disable` / `remove`. alpha=1.0 is a
   bit-identical no-op; `remove()` restores the exact model. Verified on a real model.
 - Model: `google/gemma-3-4b-it` in bf16 (gated — needs `HF_TOKEN`).
 
-**Conditions (from Research design).** unmodified (alpha=1.0); factual H-Neurons (the 13);
+**Conditions (from Research design).** unmodified (alpha=1.0); factual H-Neurons (the 50);
 layer-matched **random-neuron control** (same count — build a random `h_neurons` dict, same
 `n_selected`, seed it); (optional) agent-trained neurons = L1 on the BFCL train split, top-k matched
-to 13. Core alphas 1.0 / 0.5 / 0.0.
-**This phase (decided 2026-12-01): factual H-Neurons only** (the 13) at alpha 1.0 / 0.5 / 0.0;
+to the H-Neuron count (50). Core alphas 1.0 / 0.5 / 0.0.
+**This phase (decided 2026-12-01): factual H-Neurons only** (the 50) at alpha 1.0 / 0.5 / 0.0;
 random-neuron control and agent-trained neurons are planned for a later phase.
 
 **Metrics.** Hallucinated-call rate (nonexistent function; ungrounded required arg; performing the
