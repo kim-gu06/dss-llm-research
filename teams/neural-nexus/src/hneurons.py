@@ -185,11 +185,13 @@ def _synthesize_answer_tokens(cons_path: Path, out_path: Path) -> None:
 def collect_cmd(
     href_py: str, ref: Path, model: str, data_path: str, out: Path, sample_num: int,
     max_samples: Optional[int], judge: str, judge_model: str, api_key: Optional[str], base_url: str,
+    gpu_util: float = 0.9,
 ) -> list[str]:
     cmd = [
         href_py, _script(ref, "collect_responses.py"),
         "--model_path", model, "--data_path", data_path, "--output_path", str(out),
         "--sample_num", str(sample_num), "--judge_type", judge,
+        "--gpu_util", str(gpu_util),
     ]
     if max_samples:
         cmd += ["--max_samples", str(max_samples)]
@@ -235,7 +237,7 @@ def activations_cmd(
 def run_collect(
     ref: Path, href_py: str, model: str, data_path: str, out_dir: Path,
     sample_num: int, max_samples: Optional[int], judge: str, judge_model: str,
-    api_key: Optional[str], base_url: str, force: bool,
+    api_key: Optional[str], base_url: str, gpu_util: float, force: bool,
 ) -> Path:
     out = out_dir / "consistency_samples.jsonl"
     if out.exists() and not force:
@@ -244,7 +246,7 @@ def run_collect(
         raise SystemExit("OPENAI_API_KEY required for --judge llm")
     _run(
         collect_cmd(href_py, ref, model, data_path, out, sample_num, max_samples,
-                    judge, judge_model, api_key, base_url),
+                    judge, judge_model, api_key, base_url, gpu_util),
         out_dir / "logs" / "01_collect.log",
     )
     return out
@@ -515,7 +517,7 @@ def run_pipeline(args: argparse.Namespace) -> dict[str, Any]:
 
     cons = run_collect(
         ref, href_py, args.model, data_path, out_dir, args.sample_num,
-        args.num_questions, args.judge, args.judge_model, api_key, base_url, args.force,
+        args.num_questions, args.judge, args.judge_model, api_key, base_url, args.gpu_util, args.force,
     )
     tokens, locations = run_answer_tokens(
         ref, href_py, args.model, cons, out_dir, api_key, base_url,
@@ -615,6 +617,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--ref", default=DEFAULT_REF, help="official clone path (env HNEURONS_REF)")
     p.add_argument("--href-python", default=DEFAULT_HREF_PYTHON, help="reference venv python (env HREF_PYTHON)")
     p.add_argument("--num-questions", type=int, default=None, help="max questions (--max_samples)")
+    p.add_argument("--gpu-util", type=float, default=0.9, help="vLLM GPU memory utilization (KV cache)")
     p.add_argument("--sample-num", type=int, default=10)
     p.add_argument("--judge", choices=["rule", "llm"], default="rule")
     p.add_argument("--judge-model", default="gpt-4o")
