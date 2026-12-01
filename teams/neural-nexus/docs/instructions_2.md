@@ -130,11 +130,7 @@ to be reachable.
 
 ## 3. Deploy Goal 2 on the pod
 
-The earlier Goal-1 pod showed `/workspace` as a `geesefs` network volume that **rejects
-`chmod`**, so `git clone` and `python -m venv` fail there. Two consequences:
-
-- Clone **our repo** and build **venvs** on the **container disk** (`/root`).
-- Keep `HF_HOME` on `/workspace` (symlinks work; the model cache persists).
+`/workspace` depends on volume type: a **network volume** is a `geesefs` FUSE mount that **rejects `chmod`** (`git clone` / `python -m venv` fail there), while a **pod volume** (`--volume-in-gb`) is normal ext4 where they work. On a pod volume build everything under `/workspace`; on a network volume build the repo + venvs on the container disk (`/root`) and keep `HF_HOME` on `/workspace`.
 
 ```bash
 # --- secrets (pod env, never files) ---
@@ -155,6 +151,7 @@ pip install -r requirements.txt && pip install -e ../../shared
 mkdir -p /root/refs && git clone https://github.com/thunlp/H-Neurons.git /root/refs/H-Neurons
 python3 -m venv /root/venvs/href
 /root/venvs/href/bin/pip install -r /root/refs/H-Neurons/requirements.txt   # pulls vLLM + its own torch
+/root/venvs/href/bin/pip install "transformers<5"   # REQUIRED: official scripts fail on transformers 5 (BatchEncoding -> embedding TypeError)
 
 export HNEURONS_REF=/root/refs/H-Neurons
 export HREF_PYTHON=/root/venvs/href/bin/python
@@ -176,8 +173,8 @@ mkdir -p logs && tmux new -s goal2
 python src/hneurons.py \
   --data-path /root/refs/H-Neurons/data/TriviaQA/rc.nocontext/triviaqa_train.parquet \
   --out-dir /workspace/hneurons \
-  --num-questions 300 --sample-num 10 --judge rule \
-  --num-per-class 1000 --train-mode 3-vs-1 --c-select paper \
+  --num-questions 1000 --sample-num 10 --judge llm --judge-model gpt-4o \
+  --num-per-class 1000 --train-mode 3-vs-1 --c-select paper --eval-questions 200 --gpu-util 0.95 \
   2>&1 | tee logs/goal2_identify.log
 ```
 
@@ -192,8 +189,8 @@ python src/hneurons.py \
   The set is also written to the committed per-model file `h_neurons/<model-slug>.json`
   (default `--registry-dir h_neurons`); commit/push it so the team shares one canonical
   set per model. Each model gets its own file — see `h_neurons/README.md`.
-- `--judge rule` needs no API; `--extract-answer-tokens` (OpenAI) sharpens the features.
-  Without `OPENAI_API_KEY`, pass `--skip-answer-tokens` to train on whole-output tokens.
+- The paper uses the **LLM judge** (`--judge llm --judge-model gpt-4o`); `--judge rule` is a fast, free approximation. Answer-token extraction also uses OpenAI; without `OPENAI_API_KEY`, pass `--skip-answer-tokens` (whole-output).
+- **`--gpu-util 0.95`** is needed: the official `collect_responses.py` leaves `max_model_len` at Gemma-3's 131k, which OOMs the vLLM KV cache at the default 0.7.
 - `--c-select paper` scores each C by held-out accuracy **plus TriviaQA accuracy under
   suppression** (the paper's criterion); `--c-select acc` uses held-out accuracy only.
 - A capable model may produce **few consistently-wrong answers**; if the run stops on
@@ -255,7 +252,10 @@ runpodctl pod stop <pod-id>        # keep the volume disk
 | Symptom | Fix |
 | --- | --- |
 | `no_credentials` on every command | `export RUNPOD_API_KEY=...` (or the MCP OAuth sign-in) |
-| `git clone` / `python -m venv` fails on `/workspace` | it's a `geesefs` volume; use `/root` (container disk) |
+| `git clone` / `python -m venv` fails on `/workspace` | it's a `geesefs` network volume; use `/root` (container disk) or a pod volume |
+| `embedding(): ... must be Tensor, not BatchEncoding` | official scripts on transformers 5; `pip install "transformers<5"` in the ref venv |
+| vLLM `KV cache ... 4.06 GiB` error at startup | raise `--gpu-util` (0.95) |
+| CUDA OOM right after relaunch | a dead vLLM EngineCore holds GPU memory; kill `nvidia-smi` compute PIDs, then start |
 | pod "RUNNING" but ssh refused | creation returns at *scheduled*; use `--wait`, or retry `ssh info` |
 | reference venv build fails | vLLM is heavy; see the `runpod-vllm` skill; keep it in the reference venv only |
 | `only N per class` from `hneurons.py` | too few consistent answers; raise `--num-questions` |
