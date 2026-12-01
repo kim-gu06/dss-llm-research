@@ -99,10 +99,10 @@ SHA256 `map_id`. Every artifact stores this ID and loading asserts a match.
   so that part is ours. The train/val/test split (official `classifier.py` trains
   and tests but does not split) is also ours.
 
-## Pending (to be resolved during pilot)
+## Resolved during the pilot
 
-
-- **Gemma-3 multimodal wrapper:** The official `extract_activations.py` hooks
-  modules by name substring (`'down_proj' in name`). Need to verify the layer
-  path in Gemma-3's multimodal wrapper still exposes `down_proj` under the
-  expected names.
+- **Gemma-3 multimodal wrapper:** verified on the real `google/gemma-3-4b-it`.
+  The official `extract_activations.py` hooks `down_proj` by name substring and
+  produced `.npy` for every target qid (603 `answer_tokens` + 606
+  `all_except_answer_tokens`), so the multimodal wrapper does expose `down_proj`
+  under the expected names.

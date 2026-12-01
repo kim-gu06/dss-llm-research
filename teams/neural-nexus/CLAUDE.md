@@ -42,7 +42,9 @@ Goal 2 (done when all hold): H-Neurons are identified on Gemma-3-4B-IT and match
 
 **Scope note (2026-12-01):** this is a *minimum* study for the end-of-quarter deliverable; the plan is to greatly expand it (full 1000/class, cleaner C selection, random-neuron + agent-trained controls, all benchmarks). We pin ~0.1% sparsity (C=3) now so the preliminary numbers stay consistent with the paper when we scale.
 
-303 ids/class; stability mean_jaccard 0.354. **Canonical artifact** `h_neurons/gemma-3-4b-it.json` (C=3, commit 4e69d1b), `map_id` c9c462e96281ca26. Toggleable suppression verified on a real model (alpha=1.0 bit-identical; 0.5/0.0 change output; disable/remove restore baseline). Caveat: the pod-side suppression *demo* did not run (pilot had a registry-path bug, since fixed); the hook is model-agnostic and unit-verified. Note the run used 303/class (not the paper's 1000) to fit budget; correct answers are the limiter.
+303 ids/class; stability mean_jaccard 0.354. **Canonical artifact** `h_neurons/gemma-3-4b-it.json` (C=3, commit 4e69d1b), `map_id` c9c462e96281ca26.
+
+**Labeled data is backed up locally** at `teams/neural-nexus/data/hneurons/` (`consistency_samples.jsonl` 1000 questions, `answer_tokens.jsonl` 853, `train_qids.json`); it is gitignored (this machine only). Reuse it plus the deterministic CETT to avoid re-sampling / re-judging (that is the paid OpenAI step). The activations (`.npy`, ~1.6 GB) are NOT kept — regenerate them with `extract_activations.py` when needed. Toggleable suppression verified on a real model (alpha=1.0 bit-identical; 0.5/0.0 change output; disable/remove restore baseline). Caveat: the pod-side suppression *demo* did not run (pilot had a registry-path bug, since fixed); the hook is model-agnostic and unit-verified. Note the run used 303/class (not the paper's 1000) to fit budget; correct answers are the limiter.
  
 ## Environment
  
