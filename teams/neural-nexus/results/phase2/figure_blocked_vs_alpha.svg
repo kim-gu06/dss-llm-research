@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="340" font-family="sans-serif" font-size="12">
+<rect width="560" height="340" fill="white"/>
+<line x1="60" y1="284.0" x2="410" y2="284.0" stroke="#dddddd"/>
+<text x="52" y="288.0" text-anchor="end" fill="#555">0.0</text>
+<line x1="60" y1="209.7" x2="410" y2="209.7" stroke="#dddddd"/>
+<text x="52" y="213.7" text-anchor="end" fill="#555">0.1</text>
+<line x1="60" y1="135.4" x2="410" y2="135.4" stroke="#dddddd"/>
+<text x="52" y="139.4" text-anchor="end" fill="#555">0.2</text>
+<line x1="60" y1="61.1" x2="410" y2="61.1" stroke="#dddddd"/>
+<text x="52" y="65.1" text-anchor="end" fill="#555">0.3</text>
+<text x="60.0" y="304" text-anchor="middle">1</text>
+<text x="235.0" y="304" text-anchor="middle">0.5</text>
+<text x="410.0" y="304" text-anchor="middle">0</text>
+<text x="235.0" y="326" text-anchor="middle">alpha (1.0 = unmodified)</text>
+<polyline fill="none" stroke="#c0392b" stroke-width="2" points="60.0,61.1 235.0,147.8 410.0,226.2"/>
+<circle cx="60.0" cy="61.1" r="3.5" fill="#c0392b"/>
+<circle cx="235.0" cy="147.8" r="3.5" fill="#c0392b"/>
+<circle cx="410.0" cy="226.2" r="3.5" fill="#c0392b"/>
+<line x1="424" y1="34" x2="444" y2="34" stroke="#c0392b" stroke-width="2"/>
+<text x="448" y="38" fill="#333">miss_func blocked</text>
+<polyline fill="none" stroke="#e67e22" stroke-width="2" points="60.0,46.3 235.0,65.3 410.0,259.2"/>
+<circle cx="60.0" cy="46.3" r="3.5" fill="#e67e22"/>
+<circle cx="235.0" cy="65.3" r="3.5" fill="#e67e22"/>
+<circle cx="410.0" cy="259.2" r="3.5" fill="#e67e22"/>
+<line x1="424" y1="52" x2="444" y2="52" stroke="#e67e22" stroke-width="2"/>
+<text x="448" y="56" fill="#333">miss_param blocked</text>
+<polyline fill="none" stroke="#2c7fb8" stroke-width="2" points="60.0,-182.4 235.0,-235.4 410.0,-396.6"/>
+<circle cx="60.0" cy="-182.4" r="3.5" fill="#2c7fb8"/>
+<circle cx="235.0" cy="-235.4" r="3.5" fill="#2c7fb8"/>
+<circle cx="410.0" cy="-396.6" r="3.5" fill="#2c7fb8"/>
+<line x1="424" y1="70" x2="444" y2="70" stroke="#2c7fb8" stroke-width="2"/>
+<text x="448" y="74" fill="#333">base silent (no call)</text>
+</svg>
