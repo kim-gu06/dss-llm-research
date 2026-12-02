@@ -62,6 +62,11 @@ and run `bash /root/pod_setup.sh`. The script installs with
 (no 2.5 GB download), then `bfcl-eval==2026.3.23`, `sentence-transformers`, and clones
 ToolBeHonest to `/workspace/refs/ToolBeHonest`.
 
+Note: `runpodctl pod list` hides stopped pods; use `pod list --all`. At handoff the account has
+three **stopped** pods: this one (`2uj3va8pm00fql`, 60 GB volume -> storage billing ~$6/mo),
+and two older zero-volume pods (`fnnpbj8hv0ic5g`, `7muoq7hy3pi4rj`). Remove them with
+`pod remove` only with the operator's OK.
+
 Start the pod with `runpodctl pod start 2uj3va8pm00fql`. If it fails with
 "not enough free GPUs on the host" (happened before), create a fresh pod with the same
 `pod create` line in `CLAUDE.md` and re-upload `neural_nexus_code.tgz` + `pod_setup.sh`
