@@ -42,7 +42,7 @@ Goal 2 (done when all hold): H-Neurons are identified on Gemma-3-4B-IT and match
 
 **Scope note (2026-12-01):** this is a *minimum* study for the end-of-quarter deliverable; the plan is to greatly expand it (full 1000/class, cleaner C selection, random-neuron + agent-trained controls, all benchmarks). We pin ~0.1% sparsity (C=3) now so the preliminary numbers stay consistent with the paper when we scale.
 
-303 ids/class; stability mean_jaccard 0.354. **Canonical artifact** `h_neurons/gemma-3-4b-it.json` (C=3, commit 4e69d1b), `map_id` c9c462e96281ca26.
+303 ids/class; stability mean_jaccard 0.213 (committed artifact; an earlier 0.354 came from the 13-neuron grid point). **Canonical artifact** `h_neurons/gemma-3-4b-it.json` (C=3, commit 4e69d1b), `map_id` c9c462e96281ca26.
 
 **Labeled data is backed up locally** at `teams/neural-nexus/data/hneurons/` (`consistency_samples.jsonl` 1000 questions, `answer_tokens.jsonl` 853, `train_qids.json`); it is gitignored (this machine only). Reuse it plus the deterministic CETT to avoid re-sampling / re-judging (that is the paid OpenAI step). The activations (`.npy`, ~1.6 GB) are NOT kept — regenerate them with `extract_activations.py` when needed. Toggleable suppression verified on a real model (alpha=1.0 bit-identical; 0.5/0.0 change output; disable/remove restore baseline). Caveat: the pod-side suppression *demo* did not run (pilot had a registry-path bug, since fixed); the hook is model-agnostic and unit-verified. Note the run used 303/class (not the paper's 1000) to fit budget; correct answers are the limiter.
  
@@ -133,11 +133,16 @@ never touch the locked test until the end. Stats: cluster bootstrap over scenari
 
 **Integration (decided 2026-12-01, option a): OpenAI-compatible server.** Write a small FastAPI
 server that loads Gemma in HF (bf16), registers `create_scaling_hooks_from_h_neurons(model,
-h_neurons, alpha)`, and exposes the OpenAI `/v1/chat/completions` route BFCL expects; set alpha per
-condition (`hook.set_alpha`) so one process serves 1.0 / 0.5 / 0.0. Point BFCL at it
-(`--skip-server-setup` / custom base_url) so BFCL's runner and scoring stay unchanged. Note: BFCL
-drives the model over OpenAI-compatible HTTP (normally vLLM/sglang), which cannot run our PyTorch
-hook — hence the wrapper server. (Rejected: (b) custom BFCL handler, (c) own agent loop.)
+h_neurons, alpha)`, and serves OpenAI-compatible routes; set alpha per condition
+(`hook.set_alpha`) so one process serves 1.0 / 0.5 / 0.0. Point BFCL at it (`--skip-server-setup`
++ `REMOTE_OPENAI_BASE_URL`) so BFCL's runner and scoring stay unchanged. Note: BFCL drives the
+model over OpenAI-compatible HTTP (normally vLLM/sglang), which cannot run our PyTorch hook —
+hence the wrapper server. (Rejected: (b) custom BFCL handler, (c) own agent loop.)
+
+**Correction (2026-12-01, verified against bfcl-eval 2026.3.23):** BFCL's OSS prompt-mode handler
+for `google/gemma-3-4b-it` formats the Gemma chat prompt itself and calls **`POST /v1/completions`**
+(raw `prompt`, `max_tokens`, `temperature`), probing **`GET /v1/models`** at startup. It does not
+use `/v1/chat/completions`; ToolBeHonest does. `src/gemma_server.py` serves both.
 
 **Deliverables.** `src/agent_runs.py` (multi-turn runs; per-turn decision-point JSONL: ids, turn,
 `prompt_ids`, `response_ids`, `prompt_len`, `answer_mask`, labels, alpha), a per-benchmark results
@@ -164,4 +169,32 @@ first, time it, then scale. Identification (the OpenAI-judge cost) is already do
 **Decisions (2026-12-01, lead):** (1) integration = **OpenAI-compatible server (option a)**; (2)
 conditions = **factual H-Neurons only** for now (random control + agent-trained planned later); (3)
 pilot = **30 tasks** (time it, then scale); (4) **include ToolBeHonest** as a second test set.
+
+### Phase 2 implementation (2026-12-01)
+
+Code: `src/gemma_server.py` (server + alpha control + request/activation logs),
+`src/agent_runs.py` (BFCL sample/generate/evaluate/collect), `src/toolbehonest_runs.py`
+(TBH sample/infer/collect), `tests/test_phase2.py` (stdlib `unittest`).
+
+```bash
+# pod, after h_neurons + team venv exist
+python src/gemma_server.py --port 8000 --capture-activations &
+python src/agent_runs.py sample --scenarios 10
+python src/agent_runs.py generate --server http://127.0.0.1:8000
+python src/agent_runs.py evaluate
+python src/agent_runs.py collect
+python src/toolbehonest_runs.py sample --per-subtask 4
+python src/toolbehonest_runs.py infer --server http://127.0.0.1:8000
+python src/toolbehonest_runs.py collect
+```
+
+Outputs: `data/phase2/server/requests.jsonl` (+ `activations/`), `data/phase2/bfcl/runs/alpha_*/`,
+`data/phase2/results/decision_points_alpha_*.jsonl`, `summary.json`, and
+`data/phase2/toolbehonest/summary.json`. Only the result tables and summaries are committed;
+server logs, prompt ids and activations stay local (`.gitignore`).
+
+Benchmark version pinned: `bfcl-eval==2026.3.23`; the multi-turn files are the v3 categories
+(`multi_turn_base`, `multi_turn_miss_func`, `multi_turn_miss_param`, 200 scenarios each, shared
+indices across variants). ToolBeHonest: the official clone's prompts and scoring, our generation
+call (see `docs/DEVIATIONS.md`).
  

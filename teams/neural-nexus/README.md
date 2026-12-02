@@ -28,8 +28,11 @@ Actual files in `src/` (as of 2026-11-30):
 | `pilot_gemma.py` | Goal 1 pilot entry point. Loads the model, saves `data/pilot/neuron_index_map.json`, runs a greedy smoke test, verifies the alpha=1 identity, and writes `data/pilot/pilot_summary.json` and `runs.csv`. |
 | `hneurons.py` | H-Neuron identification (Goal 2). Wraps the five official `thunlp/H-Neurons` scripts (`collect_responses` -> `extract_answer_tokens` -> `sample_balanced_ids` -> `extract_activations`, run in the reference venv) and adds our train/val/test split, L1 classifier, C grid search and `h_neurons.json` writer. Needs `HNEURONS_REF` + `HREF_PYTHON`. |
 | `pilot_goal2.py` | Goal 2 pilot entry point. Runs identification, then exercises toggleable suppression (`enable`/`disable`/`set_alpha`) at alpha 1.0/0.5/0.0 with a bit-identical alpha=1 check. |
+| `gemma_server.py` | Phase 2 OpenAI-compatible server: bf16 Gemma + H-Neuron hook, `/v1/models`, `/v1/completions`, `/v1/chat/completions`, `/control/alpha`, per-request token-id logs and optional per-token activations. |
+| `agent_runs.py` | Phase 2 BFCL driver: `sample` (scenario indices), `generate` (bfcl-eval per alpha), `evaluate`, `collect` (decision-point JSONL, labels, bootstrap CIs). |
+| `toolbehonest_runs.py` | Phase 2 ToolBeHonest driver: `sample`, `infer` (three diagnostic levels per alpha), `collect` (official scoring + CIs). |
 
-Planned but **not yet written** (per the project plan): `agent_runs.py` (BFCL multi-turn runs, logging calls, args and activations), `probes.py` (factual vs agent-trained probes, MLP, SAE, random-neuron baseline), `gating.py` (risk classifier that suppresses only when risk is high).
+Planned but **not yet written** (per the project plan): `probes.py` (factual vs agent-trained probes, MLP, SAE, random-neuron baseline), `gating.py` (risk classifier that suppresses only when risk is high).
 
 Other directories: `configs/gemma3_4b.yaml` exists; `notebooks/` and `results/` are placeholders; `data/` is local-only (never committed).
 

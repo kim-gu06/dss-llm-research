@@ -13,4 +13,8 @@ matplotlib
 pyyaml
 python-dotenv
 jupyter
+fastapi
+uvicorn
+# Phase 2 (installed separately on the pod, see docs/phase2.md):
+#   pip install bfcl-eval==2026.3.23 sentence-transformers
 # BFCL evaluation: install from the gorilla repo (see README) once the team confirms the version

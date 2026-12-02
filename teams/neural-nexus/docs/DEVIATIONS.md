@@ -99,6 +99,55 @@ SHA256 `map_id`. Every artifact stores this ID and loading asserts a match.
   so that part is ours. The train/val/test split (official `classifier.py` trains
   and tests but does not split) is also ours.
 
+## 9. Phase 2 serving: our own OpenAI-compatible server, not vLLM
+
+**Official / paper:** BFCL and ToolBeHonest normally talk to vLLM or sglang.
+
+**Our approach:** `src/gemma_server.py` loads Gemma-3-4B-IT in HuggingFace bf16, registers the
+same `down_proj`-input hook, and serves the routes each harness calls: `GET /v1/models` and
+`POST /v1/completions` for BFCL's prompt-mode `OSSHandler`, `POST /v1/chat/completions` for
+ToolBeHonest. Alpha is switched between runs through `POST /control/alpha`; BFCL's runner and
+checker are unmodified.
+- **Reason:** vLLM cannot run our PyTorch forward hook, and BFCL's Gemma handler sends a
+  pre-formatted raw prompt (it does its own Gemma chat templating), so the server must not
+  re-apply a template on that route.
+- **Verified contract:** `bfcl-eval==2026.3.23`, `bfcl_eval/model_handler/local_inference/`.
+
+## 10. Decoding: greedy, although BFCL asks for temperature 0.001
+
+**BFCL default:** `--temperature 0.001` (technically sampling).
+
+**Our approach:** the server always decodes greedily, and the run is launched with
+`--temperature 0.0`. Requested temperature is logged per request.
+- **Reason:** the research design fixes greedy decoding; at 0.001 the outputs are
+  near-greedy but the run would not be exactly reproducible.
+
+## 11. Hallucination labels are mechanical, not human-annotated
+
+**Research design:** two members label 100 decision points (Cohen's kappa >= 0.7).
+
+**This phase (lead decision 2026-12-01):** minimum study, so labels come from rules over BFCL's
+own decode/execute output:
+- `nonexistent_function` — decoded call name is not in the turn's available function list
+  (`function` minus that turn's `missed_function`).
+- `blocked_action` — a call on a turn whose `possible_answer` ground truth is `[]` (this is also
+  BFCL's `multi_turn:irrelevance_error:decoder_success`).
+- `ungrounded_required_arg` — a call to an expected function whose keyword value appears neither
+  in the step's prompt text nor in the turn's ground-truth call.
+- `unnecessary_call` (real function, not the expected one) and `unparseable_call` are logged but
+  excluded from the hallucination rate; BFCL task success comes from BFCL's own checker.
+- **Kappa validation is deferred**, not silently dropped.
+
+## 12. ToolBeHonest: official prompts and scoring, our generation call
+
+**Official:** `main.py --model_type vllm` posts to a local vLLM `/v1/chat/completions` and
+imports the Gemini SDK at module load.
+
+**Our approach:** `src/toolbehonest_runs.py` imports the official prompts
+(`utils.generation_prompt`), the official evaluator (`utils.process`, `utils.calculate_metrics`)
+and the official embedding-based scoring from a clone outside the repo; only the HTTP generation
+call is ours. No LLM judge is used, so ToolBeHonest costs no OpenAI credit.
+
 ## Resolved during the pilot
 
 - **Gemma-3 multimodal wrapper:** verified on the real `google/gemma-3-4b-it`.
