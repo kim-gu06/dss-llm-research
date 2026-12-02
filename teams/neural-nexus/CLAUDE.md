@@ -197,4 +197,19 @@ Benchmark version pinned: `bfcl-eval==2026.3.23`; the multi-turn files are the v
 (`multi_turn_base`, `multi_turn_miss_func`, `multi_turn_miss_param`, 200 scenarios each, shared
 indices across variants). ToolBeHonest: the official clone's prompts and scoring, our generation
 call (see `docs/DEVIATIONS.md`).
+
+**Status: RUN (2026-12-02), minimum study.** Pod `l9xy99hlp81e7n` (RTX 4090, US-IL-1), 15 shared
+scenarios x 3 variants per alpha, 21 ToolBeHonest items, alphas 1.0/0.5/0.0, greedy, ~2.2 h,
+~$2 of Runpod, $0 LLM-judge spend. Tables: `results/phase2/{bfcl_table.csv,
+toolbehonest_table.csv,summary.md}`; write-up: `results/phase2/FINDINGS.md`; raw decision-point
+JSONL + summaries were pulled to the local `data/phase2/` (gitignored).
+
+- BFCL blocked-action rate fell monotonically with alpha (miss_func 0.300 -> 0.183 -> 0.078;
+  miss_param 0.320 -> 0.294 -> 0.033) while "silent on call turns" rose (base 0.628 -> 0.699 ->
+  0.916) and task success went to zero at alpha 0. Official BFCL accuracy for alpha 1.0 matched
+  our checker exactly (6.67 / 20.00 / 6.67%).
+- ToolBeHonest at floor for this model (level-1 ~0.05-0.10, levels 2-3 ~0); dominated by
+  solvability hallucinations. No measurable alpha effect at n=21.
+- Caveats: no random/agent-trained control yet; mechanical labels; wide CIs; fence unwrap
+  (`DEVIATIONS.md` §13). Treat as a pipeline-validating pilot.
  

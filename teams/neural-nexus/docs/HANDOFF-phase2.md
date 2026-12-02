@@ -1,7 +1,13 @@
 # HANDOFF: Phase 2 (BFCL multi-turn + ToolBeHonest under H-Neuron suppression)
 
+> **COMPLETED 2026-12-02.** The runs below happened on pod `l9xy99hlp81e7n` (RTX 4090, US-IL-1):
+> BFCL 15 scenarios x 3 variants x 3 alphas (official accuracy 8.33 / 3.33 / 0.00% overall) and
+> ToolBeHonest 21 items x 3 alphas. Results: `results/phase2/` (`FINDINGS.md`, tables); raw
+> decision points in the local `data/phase2/`. The rest of this file is kept as the runbook and
+> environment record from the session that set it up.
+
 Written 2026-12-02 because the operator's machine shut down mid-setup. Read this first,
-then `CLAUDE.md` (Phase 2 sections) and `docs/DEVIATIONS.md` (§9-12).
+then `CLAUDE.md` (Phase 2 sections) and `docs/DEVIATIONS.md` (§9-13).
 
 ## Status in one line
 

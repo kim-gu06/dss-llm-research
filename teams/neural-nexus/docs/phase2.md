@@ -52,6 +52,18 @@ tar czf /tmp/phase2.tgz data/phase2/results data/phase2/toolbehonest/summary.jso
 runpodctl pod stop <pod-id>
 ```
 
+## What the 2026-12-02 run actually did
+
+- Pod: RTX 4090 (48 GB), `runpod-torch-v280`, clean venv, `numpy==1.26.4` + `torch 2.15+cu132`
+  + `transformers 5.25` + `bfcl-eval==2026.3.23`; extra installs `soundfile`, `datasets<3`,
+  `pyarrow<16` (bfcl's numpy pin vs pyarrow's numpy>=2 requirement).
+- Server: `python src/gemma_server.py --port 8000 --max-new-tokens 1024 --capture-activations`
+  (fence stripping on by default; see `DEVIATIONS.md` §13).
+- BFCL: 15 shared scenario indices x 3 variants = 45 tasks per alpha, alphas 1.0 / 0.5 / 0.0,
+  `--num-threads 1`, greedy.
+- ToolBeHonest: 3 items per subtask (21), all three diagnostic levels, same three alphas.
+- Wall clock: ~20 min per BFCL alpha on this GPU; ~0.9 USD/h.
+
 ## Notes
 
 - BFCL project root: `data/phase2/bfcl`; result files land under `runs/alpha_*`, scores under `scores/alpha_*`.

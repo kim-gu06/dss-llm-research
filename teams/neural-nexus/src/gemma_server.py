@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import threading
 import time
 import uuid
@@ -93,6 +94,25 @@ class ActivationCapture:
             path, **arrays, columns_layer_neuron=np.asarray(column_layer_neuron, dtype=np.int32)
         )
         return {"file": path.name, "n_tokens": int(next(iter(arrays.values())).shape[0]) if arrays else 0}
+
+
+_FENCE_PREFIX = re.compile(r"^\s*```(?:tool_code|python|json)?[ \t]*\n")
+
+
+def strip_tool_code_fence(text: str) -> str:
+    """Unwrap Gemma's native ```tool_code block when it holds a call list.
+
+    BFCL's prompt-mode decoder strips backticks but not the ``tool_code`` label,
+    so the raw response parses as an empty turn. Only a fenced list is unwrapped;
+    any other prose is returned unchanged.
+    """
+    stripped = text.strip()
+    if not stripped.startswith("```"):
+        return text
+    body = _FENCE_PREFIX.sub("", stripped, count=1)
+    if body.endswith("```"):
+        body = body[:-3].rstrip()
+    return body if body.lstrip().startswith("[") else text
 
 
 class RequestLog:
@@ -208,7 +228,8 @@ class Server:
                 new_ids, finish = self._generate_ids(input_ids, cap)
                 latency = time.perf_counter() - t0
                 seq = self.log.next_seq()
-                text = self.tokenizer.decode(new_ids, skip_special_tokens=True)
+                raw_text = self.tokenizer.decode(new_ids, skip_special_tokens=True)
+                text = strip_tool_code_fence(raw_text) if self.args.strip_tool_code_fence else raw_text
                 record: dict[str, Any] = {
                     "seq": seq,
                     "ts": time.time(),
@@ -220,6 +241,7 @@ class Server:
                     "prompt": prompt,
                     "prompt_ids": input_ids[0].tolist(),
                     "response": text,
+                    "response_raw": raw_text,
                     "response_ids": new_ids,
                     "n_prompt": int(input_ids.shape[1]),
                     "n_response": len(new_ids),
@@ -374,6 +396,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--log-dir", default="data/phase2/server")
     p.add_argument("--max-new-tokens", type=int, default=512)
     p.add_argument("--capture-activations", action="store_true")
+    p.add_argument("--strip-tool-code-fence", action=argparse.BooleanOptionalAction, default=True)
     return p.parse_args()
 
 

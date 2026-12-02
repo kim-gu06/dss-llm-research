@@ -189,14 +189,17 @@ def _decode_step(handler: Any, text: str | None) -> list[str]:
     return [] if is_empty_execute_response(calls) else list(calls)
 
 
-def _decode_turns(handler: Any, model_result: Sequence[Sequence[str]]) -> list[list[str]]:
-    flat: list[list[str]] = []
+def _decode_turns(handler: Any, model_result: Sequence[Sequence[str]]) -> list[list[list[str]]]:
+    """Per turn, per step decoded calls; BFCL's checker keys off this nesting."""
+    decoded: list[list[list[str]]] = []
     for turn in model_result:
-        calls: list[str] = []
+        steps: list[list[str]] = []
         for step in turn:
-            calls.extend(_decode_step(handler, step))
-        flat.append(calls)
-    return flat
+            calls = _decode_step(handler, step)
+            if calls:
+                steps.append(calls)
+        decoded.append(steps)
+    return decoded
 
 
 def _iter_steps(turn_log: dict[str, Any]) -> Iterable[tuple[str, str | None, str | None]]:
@@ -408,13 +411,11 @@ def cmd_collect(args: argparse.Namespace) -> None:
                             parsed = _parse_call(call)
                             if parsed:
                                 anchors.extend(parsed[1].values())
+                        mask_text = (server_row or {}).get("response_raw") or (
+                            (server_row or {}).get("response") or ""
+                        )
                         mask = (
-                            _answer_mask(
-                                server_row["response"],
-                                server_row["response_ids"],
-                                tokenizer,
-                                anchors,
-                            )
+                            _answer_mask(mask_text, server_row["response_ids"], tokenizer, anchors)
                             if tokenizer is not None and server_row
                             else None
                         )

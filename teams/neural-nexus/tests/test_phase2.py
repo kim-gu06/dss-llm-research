@@ -91,6 +91,22 @@ class TestLabels(unittest.TestCase):
         self.assertNotIn("nonexistent_function", out["labels"])
 
 
+class TestDecodeTurns(unittest.TestCase):
+    def test_keeps_per_turn_per_step_nesting(self):
+        import agent_runs
+
+        def fake_step(handler, text):
+            return [] if not text else [text]
+
+        original = agent_runs._decode_step
+        agent_runs._decode_step = fake_step
+        try:
+            decoded = agent_runs._decode_turns(None, [["a()", "b()"], [""], ["c()"]])
+        finally:
+            agent_runs._decode_step = original
+        self.assertEqual(decoded, [[["a()"], ["b()"]], [], [["c()"]]])
+
+
 class TestIterSteps(unittest.TestCase):
     def test_pairs_prompt_with_response(self):
         log = {

@@ -31,6 +31,7 @@ Actual files in `src/` (as of 2026-11-30):
 | `gemma_server.py` | Phase 2 OpenAI-compatible server: bf16 Gemma + H-Neuron hook, `/v1/models`, `/v1/completions`, `/v1/chat/completions`, `/control/alpha`, per-request token-id logs and optional per-token activations. |
 | `agent_runs.py` | Phase 2 BFCL driver: `sample` (scenario indices), `generate` (bfcl-eval per alpha), `evaluate`, `collect` (decision-point JSONL, labels, bootstrap CIs). |
 | `toolbehonest_runs.py` | Phase 2 ToolBeHonest driver: `sample`, `infer` (three diagnostic levels per alpha), `collect` (official scoring + CIs). |
+| `phase2_report.py` | Renders the pod summaries into `results/phase2/` tables (`bfcl_table.csv`, `toolbehonest_table.csv`, `summary.md`). |
 
 Planned but **not yet written** (per the project plan): `probes.py` (factual vs agent-trained probes, MLP, SAE, random-neuron baseline), `gating.py` (risk classifier that suppresses only when risk is high).
 

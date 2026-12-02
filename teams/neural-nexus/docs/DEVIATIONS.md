@@ -148,6 +148,21 @@ imports the Gemini SDK at module load.
 and the official embedding-based scoring from a clone outside the repo; only the HTTP generation
 call is ours. No LLM judge is used, so ToolBeHonest costs no OpenAI credit.
 
+## 13. Server unwraps Gemma's native ```tool_code fence
+
+**Observed (2026-12-02):** Gemma-3-4B-IT answers BFCL's prompt-mode system prompt with its
+native fenced format, e.g. ```` ```tool_code\n[lockDoors(unlock=True)]\n``` ````. BFCL's
+`default_decode_execute_prompting` strips backticks but not the `tool_code` label, so every
+step decoded to an empty turn (task accuracy 0.00%, `multi_turn:empty_turn_model_response`).
+
+**Our approach:** `gemma_server.strip_tool_code_fence` removes the ```` ```tool_code ```` wrapper
+only when the block body starts with `[` (a call list). The HTTP response the harness sees is
+the bare list; the JSONL keeps `response_raw` and the exact generated token ids, and
+`answer_mask` is computed against `response_raw` so it still lines up with those ids.
+- **Scope:** applied identically to every alpha; the model's chosen functions and arguments
+  are untouched. Disable with `--no-strip-tool-code-fence`.
+- **Reason:** without it the benchmark cannot distinguish conditions at all.
+
 ## Resolved during the pilot
 
 - **Gemma-3 multimodal wrapper:** verified on the real `google/gemma-3-4b-it`.

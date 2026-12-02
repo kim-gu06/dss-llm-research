@@ -131,7 +131,7 @@ def cmd_infer(args: argparse.Namespace) -> None:
     repo = _repo(args)
     from utils.process import convert_hf_data, process_all_tasks_infer
 
-    items = convert_hf_data(json.loads(Path(args.data).read_text(encoding="utf-8")))
+    items = convert_hf_data(json.loads(Path(args.sample).read_text(encoding="utf-8")))
     ns = _args_namespace(args, "infer")
     out_dir = Path(args.out_dir)
     records: dict[str, dict[str, Any]] = {}
@@ -206,7 +206,7 @@ def cmd_collect(args: argparse.Namespace) -> None:
 
     from sentence_transformers import SentenceTransformer
 
-    items = convert_hf_data(json.loads(Path(args.data).read_text(encoding="utf-8")))
+    items = convert_hf_data(json.loads(Path(args.sample).read_text(encoding="utf-8")))
     ns = _args_namespace(args, "eval")
     encoder = SentenceTransformer("all-MiniLM-L6-v2")
     ns.emb_model = encoder
@@ -260,6 +260,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     def common(parser):
         parser.add_argument("--tbh-repo", default=os.getenv("TBH_REPO", "~/refs/ToolBeHonest"))
         parser.add_argument("--data", default="data/phase2/toolbehonest/test_en.json")
+        parser.add_argument("--sample", default="data/phase2/toolbehonest/sample.json")
         parser.add_argument("--out-dir", default="data/phase2/toolbehonest")
         parser.add_argument("--alphas", type=float, nargs="+", default=[1.0, 0.5, 0.0])
         parser.add_argument("--model", default="google/gemma-3-4b-it")
